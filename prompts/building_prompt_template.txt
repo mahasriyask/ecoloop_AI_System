@@ -1,0 +1,46 @@
+Current Building State:
+- Timestamp: {timestamp}
+- Indoor Temperature: {indoor_temperature}°C
+- Outdoor Temperature: {outdoor_temperature}°C
+- Humidity: {humidity}%
+- Occupancy: {occupancy} people
+- Current Energy Consumption: {energy_consumption} kWh
+- Cooling Energy: {cooling_energy} kWh
+- Heating Energy: {heating_energy} kWh
+- Lighting Energy: {lighting_energy} kWh
+- HVAC Energy: {hvac_energy} kWh
+- PMV (Thermal Comfort Index): {pmv}
+- Air Quality: {air_quality}
+- Simulation Status: {simulation_status}
+
+Optimization Goal:
+Analyze the current building state and propose control adjustments to minimize total building energy consumption while enforcing occupant comfort constraints.
+
+Comfort Constraints:
+- Keep PMV between -0.5 and +0.5.
+- If Occupancy > 0, do NOT set Lighting to OFF (set Lighting to ON). If Occupancy == 0, set Lighting to OFF.
+- AC Setpoints must remain between 22°C and 28°C.
+
+Energy Reduction Objective:
+Identify efficiency opportunities (e.g. setpoint adjustment, lighting control, fan speed tuning).
+
+Required JSON Format:
+{{
+  "reasoning": "Detailed technical explanation for recommendations",
+  "confidence": 0.95,
+  "priority": "medium",
+  "estimated_energy_saving": 12.4,
+  "comfort_risk": "Low",
+  "actions": [
+    {{
+      "device": "AC",
+      "parameter": "setpoint",
+      "value": 26
+    }},
+    {{
+      "device": "Lighting",
+      "parameter": "state",
+      "value": "ON"
+    }}
+  ]
+}}
