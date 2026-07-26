@@ -77,11 +77,11 @@ honeywell/
 | Module | Status | Description |
 | :--- | :--- | :--- |
 | **Module 1: Software Foundation** | **Completed** | Clean project skeleton, central configuration, logging, folder layout, type hints. |
-| **Module 2: EnergyPlus Simulator** | Future | Python wrapper for EnergyPlus execution and output parser for `.eso` / `.csv` files. |
-| **Module 3: MCP Server** | Future | Model Context Protocol server exposing building state queries and HVAC control tools. |
-| **Module 4: LLM Reasoning** | Future | Open-source LLM integration for contextual building energy optimization reasoning. |
-| **Module 5: Decision & Control** | Future | Closed-loop controller translating reasoning into verified HVAC setpoints. |
-| **Module 6: Streamlit Dashboard** | Future | Real-time monitoring UI for energy consumption, thermal comfort, and controller status. |
+| **Module 2: EnergyPlus Simulator** | **Completed** | Python wrapper for EnergyPlus execution and output parser for `.eso` / `.csv` files. |
+| **Module 3: MCP Server** | **Completed** | Model Context Protocol server exposing building state queries and HVAC control tools. |
+| **Module 4: LLM Reasoning** | **Completed** | Open-source LLM integration for contextual building energy optimization reasoning. |
+| **Module 5: Decision & Control** | **Completed** | Closed-loop controller translating reasoning into verified HVAC setpoints. |
+| **Module 6: Streamlit Dashboard** | **Completed** | Real-time monitoring UI for energy consumption, thermal comfort, and controller status. |
 
 ---
 
