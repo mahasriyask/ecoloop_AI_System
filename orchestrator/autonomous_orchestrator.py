@@ -130,6 +130,16 @@ class AutonomousOrchestrator:
             self.cycle_runner.controller.sim_queue.stop()
         logger.info("AutonomousOrchestrator shutdown complete.")
 
+    def reset(self) -> None:
+        """Resets orchestrator state, clears learning memory, clears audit logs, and restores baseline IDF."""
+        self.stop()
+        self.state.reset()
+        if self.audit_logger:
+            self.audit_logger.clear()
+        if self.cycle_runner and hasattr(self.cycle_runner, 'controller'):
+            self.cycle_runner.controller.idf_editor.reset()
+        logger.info("AutonomousOrchestrator reset complete (Cycles=0, memory cleared).")
+
     def _log_stop_reason(self, reason) -> None:
         lvl = logging.ERROR if reason.is_error else logging.INFO
         logger.log(lvl, "Orchestrator stopped: %s", reason.reason)

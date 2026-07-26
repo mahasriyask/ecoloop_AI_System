@@ -35,28 +35,18 @@ class AuditRepository:
         return len(records) == 0
 
     def get_raw_records(self) -> List[Dict[str, Any]]:
-        """Loads raw JSON audit records safely, falling back to demo_data.json if needed."""
-        target_path = self.json_path if self.json_path.exists() else self.demo_json_path
-
-        if not target_path.exists():
-            logger.warning("Neither audit_log.json nor demo_data.json exists at %s", target_path)
+        """Loads raw JSON audit records safely. Returns empty list [] if no active cycles exist."""
+        if not self.json_path.exists():
             return []
 
         try:
-            with open(target_path, "r", encoding="utf-8") as f:
+            with open(self.json_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
                 if isinstance(data, list):
                     return data
                 return []
         except (json.JSONDecodeError, OSError) as e:
-            logger.error("Failed reading audit JSON log from %s: %s", target_path, e)
-            if target_path != self.demo_json_path and self.demo_json_path.exists():
-                logger.info("Falling back to demo dataset...")
-                try:
-                    with open(self.demo_json_path, "r", encoding="utf-8") as df_file:
-                        return json.load(df_file)
-                except Exception as demo_err:
-                    logger.error("Failed loading demo dataset: %s", demo_err)
+            logger.error("Failed reading audit JSON log from %s: %s", self.json_path, e)
             return []
 
     def get_audit_dataframe(self) -> pd.DataFrame:

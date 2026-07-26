@@ -16,6 +16,7 @@ from controller.simulation_queue import SimulationQueue
 from controller.simulation_runner import SimulationRunner
 from mcp.tool_models import ToolRequest
 from simulator.idf_versioning import IDFVersioning
+from simulator.paths import PathManager
 
 logger = logging.getLogger(__name__)
 
@@ -24,13 +25,14 @@ class BuildingService:
     """Facade for all physical building simulator operations."""
 
     def __init__(self, idf_dir: Path, output_dir: Path, sim_queue: SimulationQueue):
+        pm = PathManager.create()
         self.idf_dir = idf_dir
         self.output_dir = output_dir
         self.sim_queue = sim_queue
         
-        # Always store pristine baseline IDF and EPW paths
-        self.baseline_idf = self.idf_dir / "building.idf"
-        self.epw_path = self.idf_dir / "weather.epw"
+        # Always store pristine baseline IDF and EPW paths from baseline_dir
+        self.baseline_idf = pm.baseline_dir / "building.idf"
+        self.epw_path = pm.baseline_dir / "weather.epw"
         self.active_idf = self.baseline_idf
             
         self.editor = IDFEditor(idf_path=self.active_idf)

@@ -60,14 +60,20 @@ class ActionMapper:
         val = action.value
 
         # 1. AC / Cooling
-        if any(kw in dev for kw in ["ac", "cooling", "hvac", "thermostat"]) and any(
-            kw in param for kw in ["setpoint", "temperature", "temp", "cool"]
-        ):
-            return ToolRequest(tool_name="set_ac_setpoint", arguments={"value": val})
+        if any(kw in dev for kw in ["ac", "cooling", "hvac", "thermostat"]):
+            try:
+                setpoint_val = float(val)
+                return ToolRequest(tool_name="set_ac_setpoint", arguments={"value": setpoint_val})
+            except (ValueError, TypeError):
+                return ToolRequest(tool_name="set_ac_setpoint", arguments={"value": 28.0})
 
         # 2. Heating
-        if "heating" in dev or ("hvac" in dev and "heat" in param):
-            return ToolRequest(tool_name="set_heating_setpoint", arguments={"value": val})
+        if "heating" in dev:
+            try:
+                setpoint_val = float(val)
+                return ToolRequest(tool_name="set_heating_setpoint", arguments={"value": setpoint_val})
+            except (ValueError, TypeError):
+                return ToolRequest(tool_name="set_heating_setpoint", arguments={"value": 20.0})
 
         # 3. Fan
         if "fan" in dev or "fan" in param:

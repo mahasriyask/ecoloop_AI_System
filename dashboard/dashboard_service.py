@@ -85,13 +85,13 @@ class DashboardService:
         previous_record = self.repository.get_previous_record()
         is_demo = self.repository.is_demo_mode()
 
-        is_running = not df.empty and not is_demo
-        status_str = "Running" if is_running else ("Demo Mode" if is_demo else "Stopped")
+        is_running = not df.empty
+        status_str = "Running" if is_running else "EcoLoop Standing By (No active closed-loop cycle)"
 
         # System Overview
         overview = SystemOverview(
-            building_name="Single-Zone Thermal Office",
-            weather_file="San Francisco EPW",
+            building_name="Active IDF Model",
+            weather_file="Active EPW Weather",
             current_simulation="EnergyPlus 26.1 Co-Sim",
             current_building_version=latest_record.get("active_idf_version", "v001") if latest_record else "v001",
             current_cycle=len(df),
@@ -100,16 +100,16 @@ class DashboardService:
             energyplus_version="26.1.0",
         )
 
-        # Building Metrics
+        # Building Metrics (Defaults to 0.0 when EcoLoop was not in use / reset)
         b_state = latest_record.get("building_state", {}) if latest_record else {}
         b_metrics = BuildingMetrics(
-            indoor_temperature=float(b_state.get("indoor_temperature", 22.0)),
-            outdoor_temperature=float(b_state.get("outdoor_temperature", 25.0)),
-            humidity=float(b_state.get("humidity", 50.0)),
+            indoor_temperature=float(b_state.get("indoor_temperature", 0.0)),
+            outdoor_temperature=float(b_state.get("outdoor_temperature", 0.0)),
+            humidity=float(b_state.get("humidity", 0.0)),
             occupancy=int(b_state.get("occupancy", 0)),
             energy_consumption=float(b_state.get("energy_consumption", 0.0)),
             pmv=float(b_state.get("pmv", 0.0)),
-            air_quality=str(b_state.get("air_quality", "Good")),
+            air_quality=str(b_state.get("air_quality", "EcoLoop Standing By")),
         )
 
         # Analytics & KPIs

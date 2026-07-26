@@ -21,23 +21,13 @@ class NotificationCenter:
         """Analyzes audit history and returns ordered list of event notifications."""
         notifications: List[Notification] = []
 
-        if is_demo_mode:
+        if is_demo_mode or not latest_record:
             notifications.append(
                 Notification(
-                    title="Demo Mode Active",
-                    message="Running on offline demo dataset (demo_data.json).",
+                    title="EcoLoop Disconnected / Standing By",
+                    message="EcoLoop closed-loop system is currently NOT in use. Total cycles: 0.",
                     severity="warning",
-                    timestamp="Live",
-                )
-            )
-
-        if not latest_record:
-            notifications.append(
-                Notification(
-                    title="System Idle",
-                    message="Waiting for initial optimization cycle...",
-                    severity="info",
-                    timestamp="System",
+                    timestamp="System Status",
                 )
             )
             return notifications

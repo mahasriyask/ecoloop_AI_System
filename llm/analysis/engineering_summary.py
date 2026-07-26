@@ -58,13 +58,30 @@ class EngineeringSummary:
             return f"INDOOR WARMER (Diff: {diff:.1f}°C)"
         return f"INDOOR COOLER (Diff: {diff:.1f}°C)"
 
+    @staticmethod
+    def get_time_of_day_summary(timestamp: str) -> str:
+        """Determines whether it is Daytime or Nighttime from simulation timestamp."""
+        try:
+            if ":" in timestamp:
+                parts = timestamp.strip().split(":")
+                hour_part = parts[0].split()[-1]
+                hour = int(hour_part)
+            else:
+                hour = 12
+            if 6 <= hour < 18:
+                return f"DAYTIME ({hour:02d}:00)"
+            return f"NIGHTTIME ({hour:02d}:00)"
+        except Exception:
+            return "DAYTIME (12:00)"
+
     @classmethod
     def generate_full_summary(cls, state: BuildingState) -> str:
-        """Generates a fully formatted text block summarizing the engineering conditions."""
-        return (
-            f"Comfort Status: {cls.get_comfort_status(state.pmv)}\n"
-            f"Humidity Classification: {cls.get_humidity_status(state.humidity)}\n"
-            f"Occupancy Status: {cls.get_occupancy_status(state.occupancy)}\n"
-            f"HVAC State: {cls.get_hvac_status(state.energy_consumption)}\n"
-            f"Indoor vs Outdoor: {cls.get_indoor_vs_outdoor(state.indoor_temperature, state.outdoor_temperature)}"
-        )
+        lines = [
+            f"• Time of Day: {cls.get_time_of_day_summary(state.timestamp)}",
+            f"• Thermal Comfort: {cls.get_comfort_status(state.pmv)}",
+            f"• Occupancy Status: {cls.get_occupancy_status(state.occupancy)}",
+            f"• Indoor vs Outdoor Temp: {cls.get_indoor_vs_outdoor(state.indoor_temperature, state.outdoor_temperature)}",
+            f"• Relative Humidity Status: {cls.get_humidity_status(state.humidity)}",
+            f"• HVAC Load Level: {cls.get_hvac_status(state.energy_consumption)}",
+        ]
+        return "\n".join(lines)

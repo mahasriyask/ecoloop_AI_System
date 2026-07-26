@@ -35,13 +35,25 @@ class DecisionAuditLogger:
         
         # Initialize CSV headers if missing
         if not self.csv_log_path.exists():
-            with open(self.csv_log_path, mode="w", newline="", encoding="utf-8") as f:
-                writer = csv.writer(f)
-                writer.writerow([
-                    "timestamp", "plan_id", "model_name", "prompt_hash", "active_idf_version",
-                    "energy_before", "energy_after", "energy_saving_percent",
-                    "pmv_before", "pmv_after", "execution_time_ms", "rollback_status"
-                ])
+            self._init_csv_headers()
+
+    def _init_csv_headers(self) -> None:
+        with open(self.csv_log_path, mode="w", newline="", encoding="utf-8") as f:
+            writer = csv.writer(f)
+            writer.writerow([
+                "timestamp", "plan_id", "model_name", "prompt_hash", "active_idf_version",
+                "energy_before", "energy_after", "energy_saving_percent",
+                "pmv_before", "pmv_after", "execution_time_ms", "rollback_status"
+            ])
+
+    def clear(self) -> None:
+        """Clears all audit logs on system reset."""
+        if self.json_log_path.exists():
+            try:
+                self.json_log_path.unlink()
+            except Exception:
+                pass
+        self._init_csv_headers()
 
     def log_cycle(
         self,

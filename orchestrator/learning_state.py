@@ -29,6 +29,7 @@ class LearningState:
     consecutive_stall_cycles: int = 0
     
     # Best known state (baseline is 0th cycle usually)
+    initial_baseline_energy: Optional[float] = None
     best_energy: Optional[float] = None
     best_pmv: Optional[float] = None
 
@@ -42,6 +43,9 @@ class LearningState:
         # Reset recent failures on success
         self.recent_failures = 0
         
+        # Always bind initial_baseline_energy to the first cycle in history
+        self.initial_baseline_energy = self.metrics_history[0].energy_before
+
         # Track best energy
         if self.best_energy is None or metrics.energy_after < self.best_energy:
             self.best_energy = metrics.energy_after

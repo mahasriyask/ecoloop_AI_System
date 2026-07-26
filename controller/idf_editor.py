@@ -41,10 +41,14 @@ class IDFEditor:
             idf_path: Path to target IDF file.
         """
         self.idf_path = Path(idf_path).resolve()
-        self.content = self.idf_path.read_text(encoding="utf-8")
+        try:
+            self.content = self.idf_path.read_text(encoding="utf-8")
+        except UnicodeDecodeError:
+            self.content = self.idf_path.read_text(encoding="latin-1", errors="replace")
         # Create a backup path in memory/disk
         self.backup_path = self.idf_path.with_suffix(".idf.bak")
-        shutil.copy2(self.idf_path, self.backup_path)
+        if not self.backup_path.exists():
+            shutil.copy2(self.idf_path, self.backup_path)
         logger.info("Loaded IDF model from '%s' (Backup created at '%s')", self.idf_path, self.backup_path)
 
     def save(self, output_path: Optional[Path] = None) -> Path:
@@ -75,53 +79,75 @@ class IDFEditor:
         else:
             logger.warning("No backup file available to reset IDF.")
 
+    def get_cooling_schedule_name(self) -> Optional[str]:
+        """Resolves the cooling schedule name referenced in ThermostatSetpoint:DualSetpoint."""
+        blocks = [b.strip() for b in self.content.split(";") if "ThermostatSetpoint:DualSetpoint" in b]
+        if not blocks:
+            return None
+        cleaned = " ".join([line.split("!")[0].strip() for line in blocks[0].splitlines()])
+        parts = [p.strip() for p in cleaned.split(",")]
+        if len(parts) >= 4 and parts[3]:
+            return parts[3]
+        return None
+
+    def get_heating_schedule_name(self) -> Optional[str]:
+        """Resolves the heating schedule name referenced in ThermostatSetpoint:DualSetpoint."""
+        blocks = [b.strip() for b in self.content.split(";") if "ThermostatSetpoint:DualSetpoint" in b]
+        if not blocks:
+            return None
+        cleaned = " ".join([line.split("!")[0].strip() for line in blocks[0].splitlines()])
+        parts = [p.strip() for p in cleaned.split(",")]
+        if len(parts) >= 3 and parts[2]:
+            return parts[2]
+        return None
+
     def set_ac_setpoint(self, val: float) -> None:
-        """Modifies cooling setpoint in the IDF model."""
+        """Modifies cooling setpoint in any IDF model dynamically."""
         setpoint = float(val)
         logger.info("Modifying AC setpoint to %.1f°C in IDF...", setpoint)
-        
-        # Regex update or block replacement for DualSetpoint / Setpoint Schedule
-        if "ThermostatSetpoint:DualSetpoint" in self.content:
-            self.content = re.sub(
-                r"(ThermostatSetpoint:DualSetpoint[\s\S]*?;\s*)",
-                f"! Modified AC setpoint\n",
-                self.content,
-                count=1,
-            )
-        
-        # Inject/Update a cooling setpoint indicator block in IDF
-        ac_block = (
-            f"\n! --- EcoLoop MCP Modified AC Setpoint ---\n"
-            f"Schedule:Constant,Cooling_Setpoint_Sch,Any Number,{setpoint};\n"
-        )
+
+        # 1. Update standard Cooling_Setpoint_Sch if present
         if "Cooling_Setpoint_Sch" in self.content:
             self.content = re.sub(
-                r"Schedule:Constant,\s*Cooling_Setpoint_Sch,[\s\S]*?;",
-                f"Schedule:Constant,Cooling_Setpoint_Sch,Any Number,{setpoint:.1f};",
+                r"(Schedule:Constant,\s*Cooling_Setpoint_Sch[\s\S]*?,)\s*[\d\.]+\s*;",
+                lambda m: f"{m.group(1)} {setpoint:.1f};",
                 self.content,
                 flags=re.IGNORECASE,
             )
-        else:
-            self.content += ac_block
+
+        # 2. Update DualSetpoint cooling schedule name
+        cool_sch = self.get_cooling_schedule_name()
+        if cool_sch:
+            pattern = rf"(Schedule:(?:Compact|Constant)\s*,\s*{re.escape(cool_sch)}[\s\S]*?Until:\s*24:00\s*,\s*)[\d\.]+"
+            if re.search(pattern, self.content, re.IGNORECASE):
+                self.content = re.sub(pattern, lambda m: f"{m.group(1)}{setpoint:.1f}", self.content, flags=re.IGNORECASE)
+            else:
+                pattern2 = rf"(Schedule:Constant\s*,\s*{re.escape(cool_sch)}[\s\S]*?,)\s*[\d\.]+\s*;"
+                self.content = re.sub(pattern2, lambda m: f"{m.group(1)}{setpoint:.1f};", self.content, flags=re.IGNORECASE)
 
     def set_heating_setpoint(self, val: float) -> None:
-        """Modifies heating setpoint in the IDF model."""
+        """Modifies heating setpoint in any IDF model dynamically."""
         setpoint = float(val)
         logger.info("Modifying Heating setpoint to %.1f°C in IDF...", setpoint)
 
-        heat_block = (
-            f"\n! --- EcoLoop MCP Modified Heating Setpoint ---\n"
-            f"Schedule:Constant,Heating_Setpoint_Sch,Any Number,{setpoint:.1f};\n"
-        )
+        # 1. Update standard Heating_Setpoint_Sch if present
         if "Heating_Setpoint_Sch" in self.content:
             self.content = re.sub(
-                r"Schedule:Constant,\s*Heating_Setpoint_Sch,[\s\S]*?;",
-                f"Schedule:Constant,Heating_Setpoint_Sch,Any Number,{setpoint:.1f};",
+                r"(Schedule:Constant,\s*Heating_Setpoint_Sch[\s\S]*?,)\s*[\d\.]+\s*;",
+                lambda m: f"{m.group(1)} {setpoint:.1f};",
                 self.content,
                 flags=re.IGNORECASE,
             )
-        else:
-            self.content += heat_block
+
+        # 2. Update DualSetpoint heating schedule name
+        heat_sch = self.get_heating_schedule_name()
+        if heat_sch:
+            pattern = rf"(Schedule:(?:Compact|Constant)\s*,\s*{re.escape(heat_sch)}[\s\S]*?Until:\s*24:00\s*,\s*)[\d\.]+"
+            if re.search(pattern, self.content, re.IGNORECASE):
+                self.content = re.sub(pattern, lambda m: f"{m.group(1)}{setpoint:.1f}", self.content, flags=re.IGNORECASE)
+            else:
+                pattern2 = rf"(Schedule:Constant\s*,\s*{re.escape(heat_sch)}[\s\S]*?,)\s*[\d\.]+\s*;"
+                self.content = re.sub(pattern2, lambda m: f"{m.group(1)}{setpoint:.1f};", self.content, flags=re.IGNORECASE)
 
     def set_lighting(self, state: str) -> None:
         """Modifies lighting state (ON/OFF) in the IDF model."""

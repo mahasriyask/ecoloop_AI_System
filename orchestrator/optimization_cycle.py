@@ -45,50 +45,34 @@ class OptimizationCycle:
         
         # 1. Parse Simulation Outputs -> Creates BuildingState
         current_state = self.parser.parse()
-        logger.debug("OptimizationCycle: Built State -> Energy: %.2f, PMV: %.2f", current_state.energy_consumption, current_state.pmv)
-        
-        print("\n" + "=" * 50)
-        print(f"  BEFORE: CYCLE {learning_state.cycle_count + 1} TELEMETRY METRICS     ")
-        print("=" * 50)
-        print(f"  Indoor Temperature  : {current_state.indoor_temperature:.1f}°C")
-        print(f"  Outdoor Temperature : {current_state.outdoor_temperature:.1f}°C")
-        print(f"  Energy Consumption  : {current_state.energy_consumption:.1f} kWh")
-        print(f"  Occupancy Count     : {int(current_state.occupancy)} people")
-        print(f"  Thermal Comfort PMV : {current_state.pmv:.2f}")
-        print("==================================================\n")
-        
+        cycle_num = learning_state.cycle_count + 1
+
+        print(f"\n🔄 [Optimization Cycle {cycle_num}]")
+        print(f"  • Telemetry   : Indoor = {current_state.indoor_temperature:.1f}°C | Outdoor = {current_state.outdoor_temperature:.1f}°C | Load = {current_state.energy_consumption:.2f} kWh | PMV = {current_state.pmv:+.2f} | Occ = {int(current_state.occupancy)}")
+
         # 2. Reason (Update Memory, Summary, Trend, Prompt, API, Decision, Policies)
         decision: LLMDecision = self.reasoner.generate_decision(current_state)
-        
-        print("=" * 50)
-        print(f"  AFTER: LLAMA 3.1 OPTIMIZATION RECOMMENDATIONS")
-        print("=" * 50)
-        print("Reasoning Summary:")
-        print(f'  "{decision.reasoning}"\n')
-        print("Recommended Control Actions:")
-        for action in decision.actions:
-            print(f"  • Device: {action.device} | Action: Adjust {action.parameter} to {action.value}")
-        print(f"\n  Estimated Energy Saving : {decision.estimated_energy_saving}%")
-        print(f"  Comfort Impact Level    : {decision.comfort_impact}")
-        print(f"  AI Model Confidence     : {int(decision.confidence * 100)}%")
-        print("==================================================\n")
-        
+
+        actions_summary = ", ".join([f"{a.device} -> {a.value}" for a in decision.actions]) if decision.actions else "Maintain Current State"
+        print(f"  • AI Decision : {actions_summary}")
+        print(f"  • Reasoning   : \"{decision.reasoning[:120]}...\"")
+
         # 4. Execute (Plan, Verify, Map, Service, Simulate)
-        # All handled within building_controller.execute_decision
         metrics: ExecutionMetrics = self.controller.execute_decision(decision, current_state)
-        
+
         # 5. Evaluate Cycle
         report = EvaluationEngine.evaluate(metrics, learning_state)
-        
+
+        sav_pct = report.total_energy_saving_percent
+        status_icon = "🟢" if report.action_effectiveness in ("Effective", "Target Met") else "🎯" if report.action_effectiveness == "Converged" else "⚡"
+        print(f"  • Simulation  : Energy Load = {metrics.energy_after:.2f} kWh | Saved = {sav_pct:+.1f}% | Status = {status_icon} {report.action_effectiveness}")
+
         # 6. Audit Logging
-        # We fetch the plan from the controller indirectly or we log it via the metrics (plan_id)
-        # We need the execution plan, so let's import ExecutionPlanner locally to get the verified plan
         from controller.execution_planner import ExecutionPlanner
         from controller.state_verifier import StateVerifier
-        
+
         raw_plan = ExecutionPlanner.create_plan(decision)
         verified_plan = StateVerifier.verify_plan(raw_plan, current_state)
-        # Overwrite plan_id to match metrics just in case
         verified_plan = type(verified_plan)(actions=verified_plan.actions, plan_id=metrics.plan_id, created_at=verified_plan.created_at)
 
         self.audit_logger.log_cycle(
@@ -97,6 +81,5 @@ class OptimizationCycle:
             state=current_state,
             metrics=metrics
         )
-        
-        logger.info("=== Completed Optimization Cycle %d ===", learning_state.cycle_count + 1)
+
         return metrics, report

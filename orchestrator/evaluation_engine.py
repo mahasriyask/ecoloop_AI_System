@@ -33,11 +33,14 @@ class EvaluationEngine:
     def evaluate(cls, current_metrics: ExecutionMetrics, state: LearningState) -> EvaluationReport:
         """Evaluates the current metrics against the learning state history."""
         
-        # Determine total energy saving compared to cycle 0 baseline
-        baseline_energy = state.metrics_history[0].energy_before if state.metrics_history else current_metrics.energy_before
+        # Determine total energy saving compared to initial baseline energy
+        baseline_energy = state.initial_baseline_energy or (
+            state.metrics_history[0].energy_before if state.metrics_history else current_metrics.energy_before
+        )
         total_saving_pct = 0.0
         if baseline_energy > 0:
-            total_saving_pct = ((baseline_energy - current_metrics.energy_after) / baseline_energy) * 100.0
+            raw_saving = ((baseline_energy - current_metrics.energy_after) / baseline_energy) * 100.0
+            total_saving_pct = max(-100.0, min(100.0, raw_saving))
 
         # Cycle-to-cycle savings
         cycle_saving_pct = current_metrics.energy_saving_percent

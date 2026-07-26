@@ -2,7 +2,7 @@
 
 Exposes configuration classes, factory methods, and top-level LLM configuration parameters.
 """
-
+import os
 from config.settings import (
     AppConfig,
     ControllerConfig,
@@ -17,7 +17,7 @@ from config.settings import (
 
 # Self-Hosted / Cloud OpenAI-Compatible LLM Configuration Defaults
 LLM_API_BASE = "https://api.groq.com/openai/v1"
-LLM_API_KEY = "YOUR_GROQ_API_KEY_HERE"
+LLM_API_KEY = "YOUR_KEY"
 LLM_MODEL = "llama-3.1-8b-instant"
 REQUEST_TIMEOUT = 60
 MAX_RETRIES = 3

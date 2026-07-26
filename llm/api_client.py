@@ -253,34 +253,34 @@ class SelfHostedLLMClient:
                 except ValueError:
                     pass
 
-        target_setpoint = 26 if indoor_temp >= 20.0 else 24
-        energy_saving_pct = round(max(5.0, abs(target_setpoint - indoor_temp) * 1.5), 1)
-
-        if is_unoccupied:
-            return json.dumps(
-                {
-                    "reasoning": f"Building is unoccupied with indoor temperature of {indoor_temp}°C. Adjusting AC setpoint to {target_setpoint}°C and setting lights OFF optimizes energy consumption.",
-                    "confidence": 0.95,
-                    "priority": "medium",
-                    "estimated_energy_saving": energy_saving_pct,
-                    "comfort_risk": "Low",
-                    "actions": [
-                        {"device": "AC", "parameter": "setpoint", "value": target_setpoint},
-                        {"device": "Lighting", "parameter": "state", "value": "OFF"},
-                    ],
-                }
-            )
+        actions = []
+        if indoor_temp < 20.0:
+            actions.append({"device": "Heating", "parameter": "setpoint", "value": 21.5, "priority": "HIGH"})
+            if is_unoccupied:
+                actions.append({"device": "Lighting", "parameter": "state", "value": "OFF", "priority": "MEDIUM"})
+            reasoning = f"Indoor temperature ({indoor_temp:.1f}°C) is below heating threshold. Setting heating setpoint to 21.5°C."
+        elif indoor_temp > 24.0:
+            target_setpoint = round(min(26.0, indoor_temp), 1)
+            actions.append({"device": "AC", "parameter": "setpoint", "value": target_setpoint, "priority": "HIGH"})
+            if is_unoccupied:
+                actions.append({"device": "Lighting", "parameter": "state", "value": "OFF", "priority": "MEDIUM"})
+            reasoning = f"Indoor temperature ({indoor_temp:.1f}°C) is warm. Setting AC setpoint to {target_setpoint}°C."
         else:
-            return json.dumps(
-                {
-                    "reasoning": f"Building is occupied with indoor temperature of {indoor_temp}°C. Adjusting AC setpoint to {target_setpoint}°C balances occupant comfort with energy reduction.",
-                    "confidence": 0.95,
-                    "priority": "medium",
-                    "estimated_energy_saving": energy_saving_pct,
-                    "comfort_risk": "Low",
-                    "actions": [
-                        {"device": "AC", "parameter": "setpoint", "value": target_setpoint},
-                        {"device": "Lighting", "parameter": "state", "value": "ON"},
-                    ],
-                }
-            )
+            if is_unoccupied:
+                actions.append({"device": "Lighting", "parameter": "state", "value": "OFF", "priority": "MEDIUM"})
+                actions.append({"device": "Ventilation", "parameter": "rate", "value": 0.2, "priority": "LOW"})
+                reasoning = f"Indoor temperature ({indoor_temp:.1f}°C) is comfortable. Unoccupied zone: turning lights OFF and reducing ventilation."
+            else:
+                actions.append({"device": "Fan", "parameter": "speed", "value": "MEDIUM", "priority": "LOW"})
+                reasoning = f"Indoor temperature ({indoor_temp:.1f}°C) is comfortable. Occupied zone: maintaining comfort with medium fan speed."
+
+        return json.dumps(
+            {
+                "reasoning": reasoning,
+                "confidence": 0.95,
+                "priority": "medium",
+                "estimated_energy_saving": 5.0,
+                "comfort_risk": "Low",
+                "actions": actions,
+            }
+        )

@@ -560,7 +560,7 @@ Output:Variable,*,Zone People Occupant Count,hourly;
 Output:Variable,*,Zone Thermal Comfort Fanger Model PMV,hourly;
 Output:Variable,*,Facility Total Electricity Demand Rate,hourly;
 
-! --- EcoLoop Thermostat Controls ---
+! --- EcoLoop Native Thermostat & Ideal Loads Air System Controls ---
 Schedule:Constant,
   Heating_Setpoint_Sch,    !- Name
   Any Number,              !- Schedule Type Limits Name
@@ -571,13 +571,65 @@ Schedule:Constant,
   Any Number,              !- Schedule Type Limits Name
   24.0;                    !- Hourly Value
 
-HVACTemplate:Thermostat,
-  Zone_One_Thermostat,     !- Name
+ThermostatSetpoint:DualSetpoint,
+  Zone_Thermostat_Dual_Setpoint, !- Name
   Heating_Setpoint_Sch,    !- Heating Setpoint Schedule Name
-  20.0,                    !- Constant Heating Setpoint
-  Cooling_Setpoint_Sch,    !- Cooling Setpoint Schedule Name
-  24.0;                    !- Constant Cooling Setpoint
+  Cooling_Setpoint_Sch;    !- Cooling Setpoint Schedule Name
 
-HVACTemplate:Zone:IdealLoadsAirSystem,
+Schedule:Constant,
+  Zone_Control_Type_Sched, !- Name
+  Any Number,              !- Schedule Type Limits Name
+  4;                       !- Control Type 4 = Dual Setpoint
+
+ZoneControl:Thermostat,
+  Zone_One_Thermostat,     !- Name
+  ZONE ONE,                !- Zone or ZoneList Name
+  Zone_Control_Type_Sched, !- Control Type Schedule Name
+  ThermostatSetpoint:DualSetpoint, !- Control 1 Object Type
+  Zone_Thermostat_Dual_Setpoint; !- Control 1 Name
+
+ZoneHVAC:IdealLoadsAirSystem,
+  Zone_One_Ideal_Loads,    !- Name
+  ,                        !- Availability Schedule Name
+  ZONE ONE Supply Inlet,   !- Zone Supply Air Node Name
+  ,                        !- Zone Exhaust Air Node Name
+  ,                        !- System Inlet Air Node Name
+  50,                      !- Maximum Heating Supply Air Temperature {C}
+  13,                      !- Minimum Cooling Supply Air Temperature {C}
+  0.015,                   !- Maximum Heating Supply Air Humidity Ratio {kgWater/kgDryAir}
+  0.009,                   !- Minimum Cooling Supply Air Humidity Ratio {kgWater/kgDryAir}
+  NoLimit,                 !- Heating Limit
+  ,                        !- Maximum Heating Air Flow Rate {m3/s}
+  ,                        !- Maximum Sensible Heating Capacity {W}
+  NoLimit,                 !- Cooling Limit
+  ,                        !- Maximum Cooling Air Flow Rate {m3/s}
+  ,                        !- Maximum Total Cooling Capacity {W}
+  ,                        !- Heating Availability Schedule Name
+  ,                        !- Cooling Availability Schedule Name
+  None,                    !- Dehumidification Control Type
+  ,                        !- Cooling Availability Schedule Name
+  None,                    !- Humidification Control Type
+  ,                        !- Design Specification Outdoor Air Object Name
+  ,                        !- Outdoor Air Inlet Node Name
+  None,                    !- Demand Controlled Ventilation Type
+  NoEconomizer;            !- Outdoor Air Economizer Type
+
+ZoneHVAC:EquipmentConnections,
   ZONE ONE,                !- Zone Name
-  Zone_One_Thermostat;     !- Template Thermostat Name
+  Zone_One_Equipment_List, !- Zone Equipment List Name
+  Zone_One_Supply_Nodes,   !- Zone Air Inlet Node Name
+  ,                        !- Zone Air Exhaust Node Name
+  ZONE ONE Air Node,       !- Zone Air Node Name
+  ZONE ONE Return Node;    !- Zone Return Air Node Name
+
+NodeList,
+  Zone_One_Supply_Nodes,   !- Name
+  ZONE ONE Supply Inlet;   !- Node 1 Name
+
+ZoneHVAC:EquipmentList,
+  Zone_One_Equipment_List, !- Name
+  SequentialLoad,          !- Load Distribution Scheme
+  ZoneHVAC:IdealLoadsAirSystem, !- Zone Equipment 1 Object Type
+  Zone_One_Ideal_Loads,    !- Zone Equipment 1 Name
+  1,                       !- Zone Equipment 1 Cooling Sequence
+  1;                       !- Zone Equipment 1 Heating Sequence

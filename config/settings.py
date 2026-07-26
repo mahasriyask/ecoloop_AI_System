@@ -190,11 +190,13 @@ class AppConfig:
 
     def __post_init__(self) -> None:
         """Initialize dependant configuration fields."""
+        import os
+        api_key = os.getenv("GROQ_API_KEY") or os.getenv("LLM_API_KEY")
         object.__setattr__(
             self, "simulation", SimulationConfig.create(self.paths)
         )
         object.__setattr__(
-            self, "llm", LLMConfig()
+            self, "llm", LLMConfig(api_key=api_key)
         )
 
     def ensure_directories_exist(self) -> None:

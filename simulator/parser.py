@@ -140,17 +140,30 @@ class SimulationOutputParser:
             # Simple CSV column already in kWh → use directly
             total_kwh = round(abs(direct_kwh), 2)
         else:
-            # Sum all surface conduction heat loss energies (J) → kWh as proxy
-            total_joules = 0.0
+            # Sum component electricity rates (W) -> convert to kWh
+            sub_w = 0.0
             for key, val in last.items():
                 k = key.strip().lower()
-                if ("conduction heat loss energy" in k or
-                        "conduction heat gain energy" in k) and "surface" in k:
+                if ("electricity rate" in k or "electricity demand" in k or "electricity energy" in k) and "facility" not in k:
                     try:
-                        total_joules += abs(float(val))
+                        v = float(val)
+                        sub_w += abs(v)
                     except (ValueError, TypeError):
                         pass
-            total_kwh = round(total_joules / 3_600_000.0, 2)
+            if sub_w > 0.0:
+                total_kwh = round(sub_w / 1000.0, 2)
+            else:
+                # Sum all surface conduction heat loss energies (J) → kWh as proxy
+                total_joules = 0.0
+                for key, val in last.items():
+                    k = key.strip().lower()
+                    if ("conduction heat loss energy" in k or
+                            "conduction heat gain energy" in k) and "surface" in k:
+                        try:
+                            total_joules += abs(float(val))
+                        except (ValueError, TypeError):
+                            pass
+                total_kwh = round(total_joules / 3_600_000.0, 2)
 
         # ── Cooling / Heating / Lighting / HVAC sub-metering ─────────────────
         cooling_kwh = 0.0

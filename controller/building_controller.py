@@ -29,7 +29,7 @@ class BuildingController:
         output_dir: Optional[Path] = None,
     ) -> None:
         pm = PathManager.create()
-        self.idf_dir = pm.baseline_dir
+        self.idf_dir = pm.optimized_dir
         self.output_dir = Path(output_dir or pm.output_dir).resolve()
         
         self.sim_queue = SimulationQueue(max_workers=1)

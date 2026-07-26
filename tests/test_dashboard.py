@@ -97,12 +97,12 @@ def test_dashboard_service_full_state():
 
 
 def test_audit_repository_demo_mode(tmp_path):
-    """AuditRepository should fall back to demo_data.json when log_dir is empty."""
+    """AuditRepository should return empty list [] when log_dir has no active cycles."""
     repo = AuditRepository(log_dir=tmp_path)
     assert repo.is_demo_mode() is True
     records = repo.get_raw_records()
     assert isinstance(records, list)
-    assert len(records) > 0  # Loads demo_data.json
+    assert len(records) == 0
 
 
 def test_dashboard_cache_invalidation(tmp_path):
