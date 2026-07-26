@@ -6,7 +6,9 @@ Follows SOLID principles for single-responsibility subprocess execution.
 """
 
 import logging
+import shutil
 import subprocess
+import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
@@ -109,7 +111,7 @@ class EnergyPlusRunner:
 
         idf = Path(idf_path).resolve()
         weather = Path(weather_path).resolve()
-        out_dir = Path(output_dir).resolve()
+        final_out_dir = Path(output_dir).resolve()
 
         if not idf.exists() or idf.suffix.lower() != ".idf":
             raise InvalidIDFError(f"IDF file missing or invalid extension: '{idf}'")
@@ -119,75 +121,98 @@ class EnergyPlusRunner:
                 f"Weather file missing or invalid extension: '{weather}'"
             )
 
-        out_dir.mkdir(parents=True, exist_ok=True)
+        final_out_dir.mkdir(parents=True, exist_ok=True)
 
-        cmd = [
-            str(self.energyplus_executable),
-            "-w",
-            str(weather),
-            "-d",
-            str(out_dir),
-            str(idf),
-        ]
+        # Run EnergyPlus in a system temp directory that is guaranteed to be free of
+        # OneDrive/Defender file locks which prevent ReadVarsESO from writing eplusout.csv.
+        with tempfile.TemporaryDirectory(prefix="ecoloop_sim_") as tmp_str:
+            tmp_dir = Path(tmp_str)
 
-        logger.info("Simulation Started")
-        logger.info("IDF Path: %s", idf)
-        logger.info("Weather Path: %s", weather)
-        logger.info("Output Directory: %s", out_dir)
+            cmd = [
+                str(self.energyplus_executable),
+                "-w",
+                str(weather),
+                "-d",
+                str(tmp_dir),
+                "-x",
+                str(idf),
+            ]
 
-        start_time = time.time()
-        try:
-            proc = subprocess.run(
-                cmd,
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            elapsed_time = round(time.time() - start_time, 2)
-        except Exception as err:
-            elapsed_time = round(time.time() - start_time, 2)
-            logger.error(
-                "Simulation Failed after %s seconds: %s", elapsed_time, err
-            )
-            raise SimulationFailedError(
-                f"EnergyPlus process failed to run: {err}"
-            ) from err
+            logger.info("Simulation Started (temp dir: %s)", tmp_dir)
+            logger.info("IDF Path: %s", idf)
+            logger.info("Weather Path: %s", weather)
 
-        success = proc.returncode == 0 and self.check_output(out_dir)
-
-        if not success:
-            logger.error(
-                "Simulation Failed after %s seconds (returncode: %s)",
-                elapsed_time,
-                proc.returncode,
-            )
-            logger.error("EnergyPlus stderr: %s", proc.stderr)
-            raise SimulationFailedError(
-                f"EnergyPlus simulation failed with code {proc.returncode}. Stderr: {proc.stderr}"
-            )
-
-        # Run ReadVarsESO post-processor to generate eplusout.csv with time-series data
-        readvars_exec = self.energyplus_executable.parent / "PostProcess" / "ReadVarsESO.exe"
-        if not readvars_exec.exists():
-            readvars_exec = self.energyplus_executable.parent / "ReadVarsESO.exe"
-
-        if readvars_exec.exists():
+            start_time = time.time()
             try:
-                subprocess.run(
-                    [str(readvars_exec)],
-                    cwd=str(out_dir),
+                proc = subprocess.run(
+                    cmd,
                     capture_output=True,
+                    text=True,
                     check=False,
-                    timeout=30,
                 )
-                logger.info("ReadVarsESO post-processor generated eplusout.csv.")
+                elapsed_time = round(time.time() - start_time, 2)
             except Exception as err:
-                logger.warning("ReadVarsESO post-processing warning: %s", err)
+                elapsed_time = round(time.time() - start_time, 2)
+                logger.error("Simulation Failed after %s seconds: %s", elapsed_time, err)
+                raise SimulationFailedError(
+                    f"EnergyPlus process failed to run: {err}"
+                ) from err
 
-        output_files = list(out_dir.glob("*")) if out_dir.exists() else []
+            success = proc.returncode == 0 and self.check_output(tmp_dir)
 
-        logger.info("Simulation Completed successfully")
-        logger.info("Execution Time: %s seconds", elapsed_time)
+            if not success:
+                logger.error(
+                    "Simulation Failed after %s seconds (returncode: %s)",
+                    elapsed_time,
+                    proc.returncode,
+                )
+                logger.error("EnergyPlus stderr: %s", proc.stderr)
+                raise SimulationFailedError(
+                    f"EnergyPlus simulation failed with code {proc.returncode}. Stderr: {proc.stderr}"
+                )
+
+            # Run ReadVarsESO in the temp directory — no file locks here
+            readvars_exec = self.energyplus_executable.parent / "PostProcess" / "ReadVarsESO.exe"
+            if not readvars_exec.exists():
+                readvars_exec = self.energyplus_executable.parent / "ReadVarsESO.exe"
+
+            if readvars_exec.exists():
+                try:
+                    rv_result = subprocess.run(
+                        [str(readvars_exec)],
+                        cwd=str(tmp_dir),
+                        capture_output=True,
+                        check=False,
+                        timeout=30,
+                    )
+                    if rv_result.returncode == 0:
+                        logger.info("ReadVarsESO generated fresh eplusout.csv in temp dir.")
+                    else:
+                        logger.warning(
+                            "ReadVarsESO returned code %d: %s",
+                            rv_result.returncode,
+                            rv_result.stderr[:200],
+                        )
+                except Exception as err:
+                    logger.warning("ReadVarsESO post-processing warning: %s", err)
+
+            # Copy all output files from temp dir to the final project outputs directory.
+            # For eplusout.csv: OneDrive may hold an exclusive read lock on the existing file,
+            # so we write the fresh CSV under a new name 'eplusout_fresh.csv' that has no lock.
+            for src_file in tmp_dir.iterdir():
+                if src_file.name.lower() == "eplusout.csv":
+                    # Write to a new filename to bypass OneDrive file lock
+                    dest_file = final_out_dir / "eplusout_fresh.csv"
+                else:
+                    dest_file = final_out_dir / src_file.name
+                try:
+                    shutil.copy2(src_file, dest_file)
+                except Exception as copy_err:
+                    logger.warning("Could not copy %s to outputs: %s", src_file.name, copy_err)
+
+            output_files = list(final_out_dir.glob("*"))
+
+        logger.info("Simulation Completed successfully in %.2f seconds", elapsed_time)
 
         return SimulationResult(
             success=True,
@@ -195,7 +220,7 @@ class EnergyPlusRunner:
             stdout=proc.stdout,
             stderr=proc.stderr,
             execution_time_seconds=elapsed_time,
-            output_dir=out_dir,
+            output_dir=final_out_dir,
             output_files=output_files,
         )
 

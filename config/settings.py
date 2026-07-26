@@ -28,14 +28,7 @@ class PathConfig:
 
     @classmethod
     def create(cls, base_dir: Optional[Path] = None) -> "PathConfig":
-        """Factory method to construct PathConfig relative to project base directory.
-
-        Args:
-            base_dir: Base directory path. Defaults to root directory of configuration.
-
-        Returns:
-            Configured PathConfig instance.
-        """
+        """Factory method to construct PathConfig relative to project base directory."""
         root = (base_dir or Path(__file__).resolve().parent.parent).resolve()
         return cls(
             base_dir=root,
@@ -76,44 +69,80 @@ class SimulationConfig:
 
 @dataclass(frozen=True)
 class LLMConfig:
-    """Configuration for Qwen LLM reasoning engine via Ollama API."""
+    """Configuration for self-hosted OpenAI-compatible LLM reasoning engine."""
 
-    qwen_model: str = "qwen2.5:0.5b"
-    api_base: str = "http://localhost:11434/v1"
-    temperature: float = 0.2
-    max_tokens: int = 1024
-    top_p: float = 0.9
+    api_base: str = "https://api.groq.com/openai/v1"
+    api_key: str = "YOUR_GROQ_API_KEY_HERE"
+    model: str = "llama-3.1-8b-instant"
     request_timeout: int = 60
     max_retries: int = 3
+    temperature: float = 0.2
+    top_p: float = 0.9
+    max_tokens: int = 1024
     system_prompt_path: Optional[Path] = None
     building_prompt_path: Optional[Path] = None
 
-    @classmethod
-    def create(cls, paths: PathConfig) -> "LLMConfig":
-        """Factory method constructing LLMConfig using PathConfig defaults."""
-        return cls(
-            system_prompt_path=paths.prompts_dir / "system_prompt.txt",
-            building_prompt_path=paths.prompts_dir / "building_prompt_template.txt",
-        )
+    @property
+    def qwen_model(self) -> str:
+        """Alias for model property for backward compatibility."""
+        return self.model
+
+    @property
+    def LLM_API_BASE(self) -> str:
+        return self.api_base
+
+    @property
+    def LLM_API_KEY(self) -> str:
+        return self.api_key
+
+    @property
+    def LLM_MODEL(self) -> str:
+        return self.model
+
+    @property
+    def REQUEST_TIMEOUT(self) -> int:
+        return self.request_timeout
+
+    @property
+    def MAX_RETRIES(self) -> int:
+        return self.max_retries
+
+    @property
+    def TEMPERATURE(self) -> float:
+        return self.temperature
+
+    @property
+    def TOP_P(self) -> float:
+        return self.top_p
+
+    @property
+    def MAX_TOKENS(self) -> int:
+        return self.max_tokens
 
 
 @dataclass(frozen=True)
 class MCPConfig:
-    """Placeholder configuration for Model Context Protocol (MCP) server."""
+    """Configuration for Model Context Protocol (MCP) server integration."""
 
+    server_name: str = "eco-loop-mcp"
+    server_version: str = "1.0.0"
     host: str = "127.0.0.1"
     port: int = 8080
-    server_name: str = "eco-loop-mcp"
+    debug_mode: bool = False
 
 
 @dataclass(frozen=True)
 class ControllerConfig:
-    """Placeholder configuration for closed-loop building controller."""
+    """Configuration for building state controller and action translation."""
 
     control_mode: str = "closed-loop"
     update_interval_seconds: int = 300
     temp_setpoint_min: float = 20.0
     temp_setpoint_max: float = 24.0
+
+    @classmethod
+    def create(cls, paths: PathConfig) -> "ControllerConfig":
+        return cls()
 
 
 @dataclass(frozen=True)
@@ -123,6 +152,27 @@ class LoggingConfig:
     level: str = "INFO"
     file_name: str = "eco_loop.log"
     console_output: bool = True
+
+    @classmethod
+    def create(cls, paths: PathConfig) -> "LoggingConfig":
+        return cls()
+
+
+@dataclass(frozen=True)
+class OrchestratorConfig:
+    """Configuration for Autonomous Closed-Loop Orchestrator."""
+
+    max_cycles: int = 10
+    cycle_interval_seconds: int = 0
+    improvement_threshold_percent: float = 0.1
+    comfort_degradation_threshold: float = -0.5
+    runtime_timeout_seconds: int = 3600
+    retry_limits: int = 3
+
+    @classmethod
+    def create(cls) -> "OrchestratorConfig":
+        """Factory method constructing default OrchestratorConfig."""
+        return cls()
 
 
 @dataclass(frozen=True)
@@ -136,6 +186,7 @@ class AppConfig:
     mcp: MCPConfig = field(default_factory=MCPConfig)
     controller: ControllerConfig = field(default_factory=ControllerConfig)
     logging: LoggingConfig = field(default_factory=LoggingConfig)
+    orchestrator: OrchestratorConfig = field(default_factory=OrchestratorConfig.create)
 
     def __post_init__(self) -> None:
         """Initialize dependant configuration fields."""
@@ -143,28 +194,22 @@ class AppConfig:
             self, "simulation", SimulationConfig.create(self.paths)
         )
         object.__setattr__(
-            self, "llm", LLMConfig.create(self.paths)
+            self, "llm", LLMConfig()
         )
 
     def ensure_directories_exist(self) -> None:
         """Ensures all configured directory paths exist on disk."""
         self.paths.logs_dir.mkdir(parents=True, exist_ok=True)
         self.paths.outputs_dir.mkdir(parents=True, exist_ok=True)
-        self.paths.reports_dir.mkdir(parents=True, exist_ok=True)
         self.paths.prompts_dir.mkdir(parents=True, exist_ok=True)
+        self.paths.reports_dir.mkdir(parents=True, exist_ok=True)
+        self.paths.building_dir.mkdir(parents=True, exist_ok=True)
         self.paths.baseline_dir.mkdir(parents=True, exist_ok=True)
         self.paths.optimized_dir.mkdir(parents=True, exist_ok=True)
 
 
 def load_config(base_dir: Optional[Path] = None) -> AppConfig:
-    """Factory function to load and initialize application configuration.
-
-    Args:
-        base_dir: Optional custom base directory path.
-
-    Returns:
-        Fully initialized AppConfig instance.
-    """
+    """Factory function to load and initialize application configuration."""
     path_config = PathConfig.create(base_dir=base_dir)
     app_config = AppConfig(paths=path_config)
     app_config.ensure_directories_exist()

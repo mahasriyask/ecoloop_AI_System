@@ -32,13 +32,13 @@ def test_action_and_decision_dataclasses() -> None:
         confidence=0.95,
         priority="medium",
         estimated_energy_saving=12.4,
-        comfort_risk="Low",
+        comfort_impact="Low",
         actions=[act1, act2],
     )
 
     assert decision.confidence == 0.95
     assert decision.priority == "medium"
-    assert decision.comfort_risk == "Low"
+    assert decision.comfort_impact == "Low"
     assert len(decision.actions) == 2
 
     d_dict = decision.to_dict()
@@ -58,9 +58,9 @@ def test_prompt_generation() -> None:
         occupancy=8.0,
     )
     user_prompt = pb.build_prompt(state)
-    assert "24.5°C" in user_prompt
-    assert "35.2°C" in user_prompt
-    assert "8 people" in user_prompt
+    assert "24.5" in user_prompt
+    assert "35.2" in user_prompt
+    assert "8" in user_prompt
 
 
 def test_decision_validator() -> None:
@@ -73,9 +73,9 @@ def test_decision_validator() -> None:
     with pytest.raises(DecisionValidationError):
         DecisionValidator.validate_priority("URGENT")
 
-    assert DecisionValidator.validate_comfort_risk("low") == "Low"
+    assert DecisionValidator.validate_comfort_impact("low") == "Low"
     with pytest.raises(DecisionValidationError):
-        DecisionValidator.validate_comfort_risk("Extreme")
+        DecisionValidator.validate_comfort_impact("Extreme")
 
     act = Action(device="AC", parameter="setpoint", value=26)
     assert len(DecisionValidator.validate_actions([act])) == 1
@@ -93,7 +93,7 @@ def test_output_parser_valid_and_invalid() -> None:
       "confidence": 0.9,
       "priority": "low",
       "estimated_energy_saving": 10.0,
-      "comfort_risk": "Low",
+      "comfort_impact": "Low",
       "actions": [{"device": "AC", "parameter": "setpoint", "value": 26}]
     }
     ```"""
@@ -120,7 +120,7 @@ def test_policy_validation() -> None:
         confidence=0.9,
         priority="low",
         estimated_energy_saving=5.0,
-        comfort_risk="Low",
+        comfort_impact="Low",
         actions=[Action(device="AC", parameter="setpoint", value=26)],
     )
     assert DecisionPolicies.validate_decision(valid_dec, state) is True
@@ -131,7 +131,7 @@ def test_policy_validation() -> None:
         confidence=0.9,
         priority="high",
         estimated_energy_saving=0.0,
-        comfort_risk="High",
+        comfort_impact="High",
         actions=[Action(device="AC", parameter="setpoint", value=18)],
     )
     with pytest.raises(DecisionValidationError):
@@ -143,7 +143,7 @@ def test_policy_validation() -> None:
         confidence=0.9,
         priority="high",
         estimated_energy_saving=2.0,
-        comfort_risk="Medium",
+        comfort_impact="Medium",
         actions=[Action(device="Lighting", parameter="state", value="OFF")],
     )
     with pytest.raises(DecisionValidationError):

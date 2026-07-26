@@ -51,27 +51,27 @@
 !
 !          (0,0,0)                      (15.24,0,0)
 !
-! Internal gains description:     NA
+!! Internal gains description:     Small Office Test Model
 !
 ! Interzone Surfaces:             None
-! Internal Mass:                  None
-! People:                         None
-! Lights:                         None
-! Equipment:                      None
-! Windows:                        0
-! Detached Shading:               None
-! Daylight:                       None
-! Natural Ventilation:            None
-! Compact Schedules:              NA (Example of non-Compact Schedules)
-! Solar Distribution:             MinimalShadowing
+! Internal Mass:                  20 m2 Furniture Mass
+! People:                         4 occupants
+! Lights:                         500 W LED Lighting
+! Equipment:                      600 W Office Equipment
+! Windows:                        2 (South-facing)
+! Detached Shading:               Overhang (1.0 m)
+! Daylight:                       Continuous Dimming Control
+! Natural Ventilation:            Operable Windows (22°C - 28°C)
+! Compact Schedules:              Office Occupancy Schedule
+! Solar Distribution:             FullInteriorAndExterior
 !
-! HVAC:                           NA
+! HVAC:                           Simple Purchased Air System
 !
-! Zonal Equipment:                NA
+! Zonal Equipment:                Purchased Air
 ! Central Air Handling Equipment: No
-! System Equipment Autosize:      No
-! Purchased Cooling:              No
-! Purchased Heating:              No
+! System Equipment Autosize:      Yes
+! Purchased Cooling:              Yes
+! Purchased Heating:              Yes
 ! Purchased Chilled Water:        No
 ! Purchased Hot Water:            No
 ! Coils:                          None
@@ -81,13 +81,12 @@
 ! Towers:                         None
 !
 ! Results:
-! Standard Reports:               Variable Dictionary, Surfaces (dxf-wireframe), Meter File
-! Timestep or Hourly Variables:   Hourly and Daily
-! Time bins Report:               None
-! HTML Report:                    None
-! Environmental Emissions:        None
-! Utility Tariffs:                None
-
+! Standard Reports:               Variable Dictionary, Meter File, Surface Summary
+! Timestep or Hourly Variables:   Hourly
+! Time bins Report:               Occupied Hours
+! HTML Report:                    Yes
+! Environmental Emissions:        Yes
+! Utility Tariffs:                Electricity
   Version,26.1;
 
   Timestep,4;
@@ -492,6 +491,14 @@
     AstronomicalClock,       !- Control Option
     Grounds Lights;          !- End-Use Subcategory
 
+  Schedule:Compact,
+    Occupancy_Schedule,      !- Name
+    Fraction,                !- Schedule Type Limits Name
+    Through: 12/31,          !- Field 1
+    For: AllDays,            !- Field 2
+    Until: 08:00,0.0,        !- Field 3
+    Until: 24:00,1.0;        !- Field 4
+
   ScheduleTypeLimits,
     On/Off,                  !- Name
     0,                       !- Lower Limit Value
@@ -526,3 +533,51 @@
 
   Schedule:Constant,AlwaysOn,On/Off,1.0;
 
+
+
+  ScheduleTypeLimits,
+    Any Number;              !- Name
+
+  Schedule:Constant,
+    Activity_Level_Sch,      !- Name
+    Any Number,              !- Schedule Type Limits Name
+    120.0;                   !- Design Level {W}
+
+  People,
+    Zone_1_Occupants,        !- Name
+    ZONE ONE,                !- Zone or ZoneList Name
+    Occupancy_Schedule,      !- Number of People Schedule Name
+    People,                  !- Number of People Calculation Method
+    4.0,                     !- Number of People
+    ,                        !- People per Zone Floor Area {person/m2}
+    ,                        !- Zone Floor Area per Person {m2/person}
+    0.3,                     !- Fraction Radiant
+    AUTOCALCULATE,           !- Sensible Heat Fraction
+    Activity_Level_Sch;      !- Activity Level Schedule Name
+
+Output:Variable,*,Zone Air Relative Humidity,hourly;
+Output:Variable,*,Zone People Occupant Count,hourly;
+Output:Variable,*,Zone Thermal Comfort Fanger Model PMV,hourly;
+Output:Variable,*,Facility Total Electricity Demand Rate,hourly;
+
+! --- EcoLoop Thermostat Controls ---
+Schedule:Constant,
+  Heating_Setpoint_Sch,    !- Name
+  Any Number,              !- Schedule Type Limits Name
+  20.0;                    !- Hourly Value
+
+Schedule:Constant,
+  Cooling_Setpoint_Sch,    !- Name
+  Any Number,              !- Schedule Type Limits Name
+  24.0;                    !- Hourly Value
+
+HVACTemplate:Thermostat,
+  Zone_One_Thermostat,     !- Name
+  Heating_Setpoint_Sch,    !- Heating Setpoint Schedule Name
+  20.0,                    !- Constant Heating Setpoint
+  Cooling_Setpoint_Sch,    !- Cooling Setpoint Schedule Name
+  24.0;                    !- Constant Cooling Setpoint
+
+HVACTemplate:Zone:IdealLoadsAirSystem,
+  ZONE ONE,                !- Zone Name
+  Zone_One_Thermostat;     !- Template Thermostat Name

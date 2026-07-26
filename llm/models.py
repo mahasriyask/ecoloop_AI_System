@@ -16,6 +16,7 @@ class Action:
     device: str
     parameter: str
     value: Any
+    priority: str = "medium"
 
     def to_dict(self) -> Dict[str, Any]:
         """Converts Action instance to dictionary."""
@@ -23,6 +24,7 @@ class Action:
             "device": self.device,
             "parameter": self.parameter,
             "value": self.value,
+            "priority": self.priority,
         }
 
 
@@ -34,7 +36,7 @@ class LLMDecision:
     confidence: float
     priority: str
     estimated_energy_saving: float
-    comfort_risk: str
+    comfort_impact: str
     actions: List[Action]
     timestamp: str = field(
         default_factory=lambda: datetime.now().strftime("%Y-%m-%d %H:%M")
@@ -47,7 +49,7 @@ class LLMDecision:
             "confidence": self.confidence,
             "priority": self.priority,
             "estimated_energy_saving": self.estimated_energy_saving,
-            "comfort_risk": self.comfort_risk,
+            "comfort_impact": self.comfort_impact,
             "actions": [act.to_dict() for act in self.actions],
             "timestamp": self.timestamp,
         }

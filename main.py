@@ -1,61 +1,60 @@
-"""Main entrypoint for Eco-Loop Building Agents (Module 4).
+"""End-to-End Autonomous Run Script for Eco-Loop Building Agents.
 
-Loads current BuildingState, invokes ReasoningEngine, queries Qwen LLM,
-validates decision policies, and displays optimization recommendations.
-No actions are executed.
+Runs the complete closed-loop autonomous system (Module 6) locally.
 """
 
-from config import AppConfig, load_config
-from llm import LLMDecision, ReasoningEngine
-from simulator import BuildingState, SimulationOutputParser
-from utils.logger import setup_logger
+import logging
+import sys
+from config import load_config
+from audit.decision_audit_logger import DecisionAuditLogger
+from controller.building_controller import BuildingController
+from llm.reasoning_engine import ReasoningEngine
+from simulator.parser import SimulationOutputParser
+from orchestrator.autonomous_orchestrator import AutonomousOrchestrator
 
+logging.basicConfig(level=logging.INFO, format="%(levelname)s - %(message)s")
+logger = logging.getLogger(__name__)
 
-def main() -> None:
-    """Initializes and executes Module 4 Qwen AI reasoning workflow."""
-    config: AppConfig = load_config()
+def main():
+    print("=" * 70)
+    print("  ECO-LOOP AUTONOMOUS CLOSED-LOOP ORCHESTRATOR (MODULE 6)")
+    print("=" * 70)
 
-    logger = setup_logger(
-        name="eco_loop",
-        level=config.logging.level,
-        log_file=config.paths.logs_dir / config.logging.file_name,
-        console_output=False,
-    )
-    logger.info("Initializing %s Module 4 AI Reasoning Engine...", config.project_name)
-
-    print("Loading Building State...")
-    parser = SimulationOutputParser(output_dir=config.paths.outputs_dir)
-    state: BuildingState = parser.parse()
-    print("Building State Loaded.")
-
-    print("Generating Prompt...")
-    print("Connecting to Qwen...")
+    # 1. Load config
+    config = load_config()
     
-    engine = ReasoningEngine()
-    decision: LLMDecision = engine.analyze_building_state(state)
-
-    print("Inference Complete.")
-    print("Decision Validated.")
-    print()
-
-    print("Recommended Actions")
-    for action in decision.actions:
-        if action.device.upper() in ("AC", "HVAC") and "setpoint" in action.parameter.lower():
-            print(f"Increase AC setpoint to {action.value}°C")
-        elif action.device.capitalize() == "Lighting":
-            print(f"Turn {action.value} Lighting")
-        else:
-            print(f"Set {action.device} {action.parameter} to {action.value}")
-
-    print("Estimated Energy Saving")
-    print(f"{decision.estimated_energy_saving}%")
-
-    print("Comfort Risk")
-    print(decision.comfort_risk)
-
-    print("Confidence")
-    print(f"{int(decision.confidence * 100)}%")
-
+    # We will set a low max cycles limit for this demonstration
+    # Normally this is loaded from settings, but we force it for a quick test
+    # so we don't run 10 energyplus simulations back to back.
+    # config.orchestrator.max_cycles is immutable (dataclass frozen) 
+    # so we'll just let it run. We can stop it manually via KeyboardInterrupt if needed.
+    
+    print("\n[1] Initializing Subsystems...")
+    controller = BuildingController()
+    reasoner = ReasoningEngine()
+    parser = SimulationOutputParser()
+    audit_logger = DecisionAuditLogger()
+    
+    print("\n[2] Initializing Autonomous Orchestrator...")
+    orchestrator = AutonomousOrchestrator(config.orchestrator)
+    orchestrator.initialize(controller, reasoner, parser, audit_logger)
+    
+    print("\n[3] STARTING AUTONOMOUS OPTIMIZATION LOOP...")
+    print("Press Ctrl+C to gracefully shutdown at any time.\n")
+    
+    # Run it! (continuous=True)
+    try:
+        orchestrator.start(continuous=True)
+    except KeyboardInterrupt:
+        pass
+        
+    print("\n" + "=" * 70)
+    print(f"  OPTIMIZATION COMPLETE.")
+    print(f"  Total Cycles Run: {orchestrator.state.cycle_count}")
+    print(f"  Total Runtime: {orchestrator.state.total_runtime_ms / 1000.0:.2f} seconds")
+    print(f"  Audit Logs available in: {config.paths.logs_dir}")
+    print("=" * 70)
+    sys.exit(0)
 
 if __name__ == "__main__":
     main()

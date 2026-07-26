@@ -71,7 +71,7 @@ class LLMOutputParser:
             confidence = 0.95
 
         priority_str = str(data.get("priority", "medium")).strip()
-        comfort_risk_str = str(data.get("comfort_risk", "Low")).strip()
+        comfort_impact_str = str(data.get("comfort_impact", "LOW")).strip()
         raw_energy_saving = data.get("estimated_energy_saving", 12.4)
 
         try:
@@ -90,8 +90,9 @@ class LLMOutputParser:
                 dev = str(item.get("device", "")).strip()
                 param = str(item.get("parameter", "")).strip()
                 val = item.get("value")
+                act_priority = str(item.get("priority", "medium")).strip()
                 if dev and param:
-                    actions_list.append(Action(device=dev, parameter=param, value=val))
+                    actions_list.append(Action(device=dev, parameter=param, value=val, priority=act_priority))
 
         # If LLM returned empty actions, provide default optimal setpoint action
         if not actions_list:
@@ -101,7 +102,7 @@ class LLMOutputParser:
         # Validate fields using DecisionValidator
         validated_confidence = self.validator.validate_confidence(confidence)
         validated_priority = self.validator.validate_priority(priority_str)
-        validated_comfort_risk = self.validator.validate_comfort_risk(comfort_risk_str)
+        validated_comfort_impact = self.validator.validate_comfort_impact(comfort_impact_str)
         validated_actions = self.validator.validate_actions(actions_list)
 
         decision = LLMDecision(
@@ -109,7 +110,7 @@ class LLMOutputParser:
             confidence=validated_confidence,
             priority=validated_priority,
             estimated_energy_saving=energy_saving,
-            comfort_risk=validated_comfort_risk,
+            comfort_impact=validated_comfort_impact,
             actions=validated_actions,
         )
 

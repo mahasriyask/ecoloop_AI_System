@@ -1,7 +1,31 @@
-"""Model Context Protocol (MCP) module for Eco-Loop Building Agents.
+"""Model Context Protocol (MCP) package for Eco-Loop Building Agents."""
 
-Future Purpose:
-- Host the MCP Server exposing building tools, simulation controls, and state queries.
-- Connect output parsing streams to standardized MCP tool interfaces for LLM consumption.
-- Handle structured tool invocations between LLM reasoning agents and building controllers.
-"""
+from mcp.exceptions import (
+    BuildingControllerError,
+    MCPError,
+    RollbackError,
+    SimulationExecutionError,
+    ToolValidationError,
+    UnknownToolError,
+)
+from mcp.server import EcoLoopMCPServer
+from mcp.tool_executor import ToolExecutor
+from mcp.tool_models import ToolExecutionResult, ToolRequest
+from mcp.tool_registry import ToolDefinition, ToolRegistry
+from mcp.tool_validator import ToolValidator
+
+__all__ = [
+    "EcoLoopMCPServer",
+    "ToolRegistry",
+    "ToolDefinition",
+    "ToolExecutor",
+    "ToolValidator",
+    "ToolRequest",
+    "ToolExecutionResult",
+    "MCPError",
+    "UnknownToolError",
+    "ToolValidationError",
+    "BuildingControllerError",
+    "SimulationExecutionError",
+    "RollbackError",
+]
