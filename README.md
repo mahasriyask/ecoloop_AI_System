@@ -1,6 +1,6 @@
 # Eco-Loop Building AI
 
-**Eco-Loop Building AI** is an autonomous, closed-loop Building Energy Management System (BEMS) that combines **EnergyPlus**, **Large Language Models (Qwen 2.5 / Llama 3.1)**, and the **Model Context Protocol (MCP)** to optimize building energy consumption while maintaining occupant thermal comfort.
+**Eco-Loop Building AI** is an autonomous, closed-loop Building Energy Management System (BEMS) that combines **EnergyPlus**, **Large Language Models (Llama 3.1)**, and the **Model Context Protocol (MCP)** to optimize building energy consumption while maintaining occupant thermal comfort.
 
 The system continuously monitors building conditions, reasons about the current operating state, applies validated control actions to the building model, and evaluates the impact of those decisions through repeated EnergyPlus simulations.
 
@@ -54,7 +54,7 @@ The system continuously monitors building conditions, reasons about the current 
                                         v
                         +-------------------------------+
                         |     LLM Reasoning Engine      |
-                        |   (Qwen 2.5 / Llama 3.1)      |
+                        |        (Llama 3.1)            |
                         +---------------+---------------+
                                         |
                                         v
